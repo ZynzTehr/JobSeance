@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a broken page, API error, auth problem, or unexpected behavior in JobSeance
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include passwords, session cookies, API keys, or private personal information.
+        For security vulnerabilities or privacy requests, use https://job-seance.vercel.app/report-a-problem instead of a public issue.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where in JobSeance did this happen?
+      options:
+        - Scanner (/scan)
+        - Account & auth (/login, /signup, /dashboard)
+        - Companies (/companies)
+        - Report a problem (/report-a-problem)
+        - Admin (/admin)
+        - API (/api/v1/* or /api/auth/*)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Production (job-seance.vercel.app)
+        - Vercel preview deployment
+        - Local development
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe what went wrong and what you expected instead.
+      placeholder: Expected ..., but saw ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Shortest sequence of actions to trigger the bug.
+      placeholder: |
+        1. Go to ...
+        2. Submit ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Browser, device, or error output
+      description: Optional. Include browser/OS, HTTP status or error code, or redacted console output.
+      placeholder: Chrome on macOS, HTTP 500 on POST /api/v1/checks
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed any secrets, passwords, tokens, and private personal information from this report.
+          required: true
