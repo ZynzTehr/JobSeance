@@ -1,0 +1,83 @@
+name: Scoring or job-board issue
+description: Report a false positive, missed scam/ghost signal, wrong score, or broken employer board lookup
+title: "[Scoring]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        JobSeance scores come from deterministic rules in `lib/scoring/` and employer job-board lookups, not AI verdicts.
+        Do not paste full private recruiter messages containing personal details or raw email headers with your own email address; redact personal info or quote only the phrase that triggered a rule.
+
+  - type: dropdown
+    id: tab
+    attributes:
+      label: Scanner tab
+      options:
+        - Job link
+        - Company + role
+        - Pasted posting
+        - Recruiter message
+    validations:
+      required: true
+
+  - type: dropdown
+    id: issue_kind
+    attributes:
+      label: What looks wrong?
+      options:
+        - False positive (a rule fired on an honest posting or message)
+        - Missed signal (a scam or ghost-job cue did not fire)
+        - Employer job-board lookup failed or returned the wrong status
+        - Job URL parser rejected or misread a valid link
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ats
+    attributes:
+      label: Hiring system (if applicable)
+      options:
+        - Not applicable / unknown
+        - Greenhouse
+        - Lever
+        - Ashby
+        - Workday
+        - SmartRecruiters
+        - Workable
+        - Recruitee
+        - amazon.jobs
+        - Other
+
+  - type: input
+    id: target
+    attributes:
+      label: Public job URL or company name
+      description: Optional. Public links or company names only.
+      placeholder: https://job-boards.greenhouse.io/example/jobs/123456
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: What JobSeance showed
+      description: Include the ghost/scam band, points, and which rule or fact row fired.
+      placeholder: Scam risk Caution (25), rule S-... fired on an employer's own anti-fraud disclaimer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and redacted excerpt
+      description: Explain what should have happened and include only the redacted phrase or board behavior needed to reproduce it.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I redacted personal information, personal email addresses, and private recruiter details from this report.
+          required: true

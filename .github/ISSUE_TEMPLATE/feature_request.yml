@@ -1,0 +1,26 @@
+name: Feature request
+description: Propose a new feature, hiring-system adapter, or improvement to JobSeance
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What gap or workflow does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, UI, or hiring-system support you want added.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or trade-offs
+      description: Optional. Any workarounds, constraints, or privacy/cost trade-offs to keep in mind.

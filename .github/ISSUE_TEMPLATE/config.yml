@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security, privacy, or account issue
+    url: https://job-seance.vercel.app/report-a-problem
+    about: Do not post vulnerabilities, passwords, tokens, or personal information in public GitHub issues. Use JobSeance's private report form instead.
+  - name: Flag a community report or company summary
+    url: https://job-seance.vercel.app/report-a-problem
+    about: Request human review of an application outcome report, scam report, check result, or company summary.
