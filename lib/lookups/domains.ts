@@ -3,7 +3,7 @@ import { getDomain, getDomainWithoutSuffix, getPublicSuffix } from "tldts";
 import freeDomains from "@/data/email-domains/free-email-domains.json";
 import disposableDomains from "@/data/email-domains/disposable-email-domains.json";
 import { getDb } from "@/lib/db";
-import { rateLimit } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 import { getJson, UpstreamError, type FetchOptions } from "@/lib/lookups/fetch";
 import type { RdapStatus } from "@/app/generated/prisma/client";
 
@@ -156,7 +156,7 @@ export async function rdapLookup(domain: string, opts?: FetchOptions): Promise<R
   }
   if (!server) return { status: "UNSUPPORTED_TLD", registeredAt: null, source: null };
 
-  if (!rateLimit("rdap:outbound", 8, 10).ok) return { status: "ERROR", registeredAt: null, source: server.source };
+  if (!(await rateLimitDistributed("rdap:outbound", 8, 10)).ok) return { status: "ERROR", registeredAt: null, source: server.source };
   try {
     const raw = await getJson<RdapDomain>(`${server.base}domain/${encodeURIComponent(domain)}`, {
       ...opts,
@@ -245,10 +245,22 @@ export async function lookupDomain(
   return { domain, ...row, source: rdap.source };
 }
 
-/** Every company's official domains, for lookalike and officialFor checks. */
-export async function officialDomains(): Promise<OfficialDomain[]> {
+const OFFICIALS_TTL_MS = 5 * 60 * 1000;
+let officialsCache: { rows: OfficialDomain[]; at: number } | null = null;
+
+export function invalidateOfficialDomainsCache() {
+  officialsCache = null;
+}
+
+/** Every company's official domains, cached 5 minutes per instance for lookalike and officialFor checks. */
+export async function officialDomains(now = Date.now()): Promise<OfficialDomain[]> {
+  if (!process.env.VITEST && officialsCache && now - officialsCache.at < OFFICIALS_TTL_MS) {
+    return officialsCache.rows;
+  }
   const companies = await getDb().company.findMany({ select: { slug: true, officialDomains: true } });
-  return companies.flatMap((c) => c.officialDomains.map((domain) => ({ domain: domain.toLowerCase(), slug: c.slug })));
+  const rows = companies.flatMap((c) => c.officialDomains.map((domain) => ({ domain: domain.toLowerCase(), slug: c.slug })));
+  if (!process.env.VITEST) officialsCache = { rows, at: now };
+  return rows;
 }
 
 export const ageDays = (registeredAt: Date | null, now = new Date()) =>

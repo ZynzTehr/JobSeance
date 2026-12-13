@@ -23,11 +23,14 @@ export async function GET(request: Request) {
     const counts = await runSweep(getDb(), ranAt);
     // Counts only: no company names, no hosts.
     console.log(
-      `sweep: boards=${counts.boards} synced=${counts.synced} failed=${counts.failed} added=${counts.added} relisted=${counts.relisted} removed=${counts.removed}`,
+      `sweep: boards=${counts.boards} synced=${counts.synced} failed=${counts.failed} skipped=${counts.skipped} added=${counts.added} relisted=${counts.relisted} removed=${counts.removed}`,
     );
     return Response.json({ ok: true, ranAt: ranAt.toISOString(), ...counts });
-  } catch {
-    // Never echo driver errors: they can include the host or user name.
+  } catch (error) {
+    // Log error class/code only: never driver messages, which can carry hostnames.
+    const name = error instanceof Error ? error.name : "Error";
+    const code = typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "";
+    console.error(`sweep_failed name=${name}${code ? ` code=${code}` : ""}`);
     return Response.json(
       errorBody({ status: 500, code: "sweep_failed", message: "Sweep failed. Try again later." }),
       { status: 500 },

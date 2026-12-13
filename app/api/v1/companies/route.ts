@@ -4,6 +4,7 @@ import { slugify } from "@/lib/checks/run";
 import { getDb } from "@/lib/db";
 import { careersHostProblem, officialDomainProblem } from "@/lib/admin";
 import { boardExists } from "@/lib/lookups/boards";
+import { invalidateOfficialDomainsCache } from "@/lib/lookups/domains";
 import { companyCreate, companyQuery, conflictOn } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export const GET = handle(async (request: NextRequest) => {
     take: 100,
     select: companySelect,
   });
-  return Response.json({ companies });
+  return Response.json({ companies }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
 });
 
 /** POST /api/v1/companies: admin only. Verifies the board token before saving. */
@@ -62,5 +63,6 @@ export const POST = handle(async (request: NextRequest) => {
       select: companySelect,
     })
     .catch((e) => conflictOn(e, "slug", "A company with that slug already exists."));
+  invalidateOfficialDomainsCache();
   return Response.json({ company }, { status: 201 });
 });

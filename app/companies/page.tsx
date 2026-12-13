@@ -45,7 +45,7 @@ export default async function CompaniesPage() {
                       {noBoardWeRead(c) ? (
                         <span className={ui.muted}>Not counted</span>
                       ) : c.roles.count === null ? (
-                        <span className={ui.muted}>Board didn&rsquo;t respond</span>
+                        <span className={ui.muted}>Open company to check</span>
                       ) : (
                         c.roles.count
                       )}
