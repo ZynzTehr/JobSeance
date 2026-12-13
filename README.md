@@ -160,7 +160,7 @@ Our phrase rules catch exact wording ("training fee"); scammers reword it ("cove
 - The admin test runs only when `ADMIN_USER_PASSWORD` is set.
 - First run on a machine: `npx playwright install chromium`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint and unit tests on every pull request. It needs no secrets. It doesn't build or run the end-to-end tests, so run `npm run build` and `npm run test:e2e` before merging.
+GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and the production build on every pull request and push to `main`. It needs no secrets. It doesn't run the end-to-end tests, so run `npm run test:e2e` before merging.
 
 ## Environments
 

@@ -29,7 +29,7 @@ Scores a job posting or recruiter message for ghost-job and scam risk; every sco
 
 ## Running and verifying
 
-- CI (`.github/workflows/ci.yml`) runs typecheck, lint and unit tests on every PR; it does not build, so run `npm run build` yourself before merging.
+- CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and `npm run build` on every PR and push to `main`.
 - `npm test` never touches the network, the database or an AI API (`tests/setup.ts` blocks AI hosts); `USE_FIXTURES=1` replays `fixtures/` for boards and AI.
 - `npm run test:e2e` builds and starts the app on port 3100 with `USE_FIXTURES=1` against the dev database from `.env`; never point it at production. The admin test runs only when `ADMIN_USER_PASSWORD` is set.
 - After adding or removing an App Router route, run `npx next typegen`; stale `.next/types` break `RouteContext` typing.
