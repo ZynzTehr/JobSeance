@@ -68,7 +68,7 @@ export async function loadPublicUser(id: string) {
 
 export type PublicUser = NonNullable<Awaited<ReturnType<typeof loadPublicUser>>>["user"];
 
-/** Shared by passport-jwt and server components: verified claims + live tokenVersion. */
+/** Shared by API route auth and server components: verified claims + live tokenVersion. */
 export async function userFromClaims(claims: { sub?: string; tv?: unknown }): Promise<PublicUser | null> {
   if (!claims.sub || typeof claims.tv !== "number") return null;
   const found = await loadPublicUser(claims.sub);

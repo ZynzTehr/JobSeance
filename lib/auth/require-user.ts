@@ -1,22 +1,23 @@
 import type { NextRequest } from "next/server";
-import { getPassport } from "@/lib/auth/passport";
-import type { PublicUser } from "@/lib/auth/session";
+import { SESSION_COOKIE, userFromToken, type PublicUser } from "@/lib/auth/session";
 import { checkRequest, errorBody, type ApiError } from "@/lib/http";
 
 /**
- * Resolves the signed-in user for App Router handlers via passport-jwt.
- * Passport wants a Node-style req, so build a plain one (never pass Web Headers).
+ * Extracts our JWT from an App Router request.
+ * When an Authorization header is present, only a Bearer token counts (cookie is ignored).
  */
-export function requireUser(request: NextRequest): Promise<PublicUser | null> {
-  const req = {
-    headers: Object.fromEntries(request.headers),
-    cookies: Object.fromEntries(request.cookies.getAll().map((c) => [c.name, c.value])),
-  };
-  return new Promise((resolve, reject) => {
-    getPassport().authenticate("jwt", { session: false }, (error: unknown, user: PublicUser | false) =>
-      error ? reject(error) : resolve(user || null),
-    )(req, {}, reject);
-  });
+function extractToken(request: NextRequest): string | undefined {
+  const auth = request.headers.get("authorization");
+  if (auth !== null) {
+    const match = /^Bearer\s+(\S+)$/i.exec(auth.trim());
+    return match?.[1];
+  }
+  return request.cookies.get(SESSION_COOKIE)?.value;
+}
+
+/** Resolves the signed-in user for App Router handlers via our own HS256 JWT. */
+export async function requireUser(request: NextRequest): Promise<PublicUser | null> {
+  return userFromToken(extractToken(request));
 }
 
 export function jsonError(e: ApiError): Response {
