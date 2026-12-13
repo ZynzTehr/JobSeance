@@ -6,13 +6,14 @@ const SECRET = "s3cret-value";
 
 type Call = { op: string; args: unknown };
 
-// Records what runCleanup asks Prisma for; each op returns a marker that the
-// fake $transaction turns into a { count } result.
-function fakeDb(counts = { check: 3, scamReport: 2, flag: 1, aiUsage: 4, aiUserUsage: 5, boardDiscovery: 6, aiShadow: 7, emailToken: 8 }) {
+// Records what runCleanup asks Prisma for across all nine tables.
+function fakeDb(
+  counts = { check: 3, scamReport: 2, flag: 1, aiUsage: 4, aiUserUsage: 5, boardDiscovery: 6, aiShadow: 7, emailToken: 8, rateLimit: 9 },
+) {
   const calls: Call[] = [];
-  const op = (model: keyof typeof counts, name: string) => (args: unknown) => {
+  const op = (model: keyof typeof counts, name: string) => async (args: unknown) => {
     calls.push({ op: `${model}.${name}`, args });
-    return { model };
+    return { count: counts[model] };
   };
   const db = {
     check: { deleteMany: op("check", "deleteMany") },
@@ -23,10 +24,7 @@ function fakeDb(counts = { check: 3, scamReport: 2, flag: 1, aiUsage: 4, aiUserU
     boardDiscovery: { deleteMany: op("boardDiscovery", "deleteMany") },
     aiShadow: { deleteMany: op("aiShadow", "deleteMany") },
     emailToken: { deleteMany: op("emailToken", "deleteMany") },
-    $transaction: (ops: { model: keyof typeof counts }[]) => {
-      calls.push({ op: "$transaction", args: ops.length });
-      return Promise.resolve(ops.map((o) => ({ count: counts[o.model] })));
-    },
+    rateLimit: { deleteMany: op("rateLimit", "deleteMany") },
   };
   return { db: db as unknown as Parameters<typeof runCleanup>[0], calls };
 }
@@ -67,10 +65,19 @@ describe("retention cleanup", () => {
     expect(RETENTION).toEqual({ checkDays: 30, excerptDays: 90, resolvedFlagDays: 90, aiUsageDays: 90, shadowDays: 30 });
   });
 
-  it("runs all eight operations in one array transaction and returns the counts", async () => {
+  it("runs all nine cleanup operations sequentially and returns the counts", async () => {
     const { db, calls } = fakeDb();
     const result = await runCleanup(db, NOW);
-    expect(result).toEqual({ checksDeleted: 3, excerptsCleared: 2, flagsDeleted: 1, aiUsageDeleted: 9, discoveriesDeleted: 6, shadowDeleted: 7, emailTokensDeleted: 8 });
+    expect(result).toEqual({
+      checksDeleted: 3,
+      excerptsCleared: 2,
+      flagsDeleted: 1,
+      aiUsageDeleted: 9,
+      discoveriesDeleted: 6,
+      shadowDeleted: 7,
+      emailTokensDeleted: 8,
+      rateLimitsDeleted: 9,
+    });
     expect(calls.map((c) => c.op)).toEqual([
       "check.deleteMany",
       "scamReport.updateMany",
@@ -80,9 +87,14 @@ describe("retention cleanup", () => {
       "boardDiscovery.deleteMany",
       "aiShadow.deleteMany",
       "emailToken.deleteMany",
-      "$transaction",
+      "rateLimit.deleteMany",
     ]);
-    expect(argsOf(calls, "$transaction")).toBe(8);
+  });
+
+  it("deletes expired rate-limit counters", async () => {
+    const { db, calls } = fakeDb();
+    await runCleanup(db, NOW);
+    expect(argsOf(calls, "rateLimit.deleteMany")).toEqual({ where: { resetAt: { lt: NOW } } });
   });
 
   it("deletes emailed link tokens once used or expired", async () => {

@@ -26,7 +26,7 @@ export const GET = handle(async (request: NextRequest) => {
 /** POST /api/v1/reports: log an outcome. One per user per company + role (409). */
 export const POST = handle(async (request: NextRequest) => {
   const user = await writer(request);
-  limitSubmissions(request, user, "report");
+  await limitSubmissions(request, user, "report");
   const body = await readBody(request, reportCreate);
   const db = getDb();
 

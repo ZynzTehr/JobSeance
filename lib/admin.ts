@@ -145,10 +145,11 @@ export async function resolveFlag(db: FlagDb, flag: FlagRow, body: { status: "UN
       return updated;
     }
     if (flag.status === "UPHELD" && (await others(["UPHELD"])) === 0) {
-      // Undoing a removal: back to visible if this review rejects the flag, else hidden while it is reviewed again.
-      await set("REMOVED", body.status === "REJECTED" ? "VISIBLE" : "HIDDEN_PENDING_REVIEW");
+      // Undoing a removal: back to visible only if rejected and no other open flag holds it.
+      const next = body.status === "REJECTED" && (await others(["OPEN", "UNDER_REVIEW"])) === 0 ? "VISIBLE" : "HIDDEN_PENDING_REVIEW";
+      await set("REMOVED", next);
     }
-    if (body.status === "REJECTED" && (await others(["OPEN", "UNDER_REVIEW"])) === 0) {
+    if (body.status === "REJECTED" && (await others(["OPEN", "UNDER_REVIEW"])) === 0 && (await others(["UPHELD"])) === 0) {
       await set("HIDDEN_PENDING_REVIEW", "VISIBLE");
     }
     return updated;

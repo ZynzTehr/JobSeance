@@ -2,7 +2,8 @@ import { after, type NextRequest } from "next/server";
 import { handle, HttpError, readBody, reader, writer } from "@/lib/api";
 import { jsonError } from "@/lib/auth/require-user";
 import { BOT_ERRORS, hasAutomationKey, looksLikeBot } from "@/lib/bot-guard";
-import { rateLimit, tooManyRequests } from "@/lib/http";
+import { tooManyRequests } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 import { CheckError, checkSchema, runCheck } from "@/lib/checks/run";
 import { savedChecks } from "@/lib/saved-checks";
 import { firedCueRules, haikuProvider, runShadow, shadowEligible, shadowProviderName } from "@/lib/ai/shadow";
@@ -20,7 +21,7 @@ export const GET = handle(async (request: NextRequest) => {
 /** POST /api/v1/checks: the scanner. Signed in (every check needs an account), 60/min per account. */
 export const POST = handle(async (request: NextRequest) => {
   const user = await writer(request); // 415 / 403 / 401 before anything else
-  const limit = rateLimit(`scan:user:${user.id}`, 60, 60);
+  const limit = await rateLimitDistributed(`scan:user:${user.id}`, 60, 60);
   if (!limit.ok) throw new HttpError(tooManyRequests(limit.retryAfter));
   // Browser scans (cookie) get the BotID check; Bearer API clients and automation skip it.
   if (!request.headers.has("authorization") && !hasAutomationKey(request.headers) && (await looksLikeBot())) {

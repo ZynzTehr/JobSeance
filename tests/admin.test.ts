@@ -93,6 +93,21 @@ describe("resolveFlag", () => {
     expect(stillRemoved.calls.filter((c) => c.op === "scamReport.updateMany" && JSON.stringify(c.args).includes("REMOVED"))).toEqual([]);
   });
 
+  it("rejected never restores a report while another upheld flag stands", async () => {
+    const { db, calls } = flagDb({ open: 0, upheld: 1 });
+    await resolveFlag(db, flag, { status: "REJECTED" }, NOW);
+    expect(calls.filter((c) => c.op === "scamReport.updateMany")).toEqual([]);
+  });
+
+  it("moving an upheld flag to rejected keeps the report hidden while another open flag stands", async () => {
+    const { db, calls } = flagDb({ open: 1, upheld: 0 });
+    await resolveFlag(db, { ...flag, status: "UPHELD" }, { status: "REJECTED" }, NOW);
+    expect(calls).toContainEqual({
+      op: "scamReport.updateMany",
+      args: { where: { id: "r1", visibility: "REMOVED" }, data: { visibility: "HIDDEN_PENDING_REVIEW" } },
+    });
+  });
+
   it("under review changes nothing else and clears resolvedAt", async () => {
     const { db, calls } = flagDb();
     await resolveFlag(db, flag, { status: "UNDER_REVIEW" }, NOW);

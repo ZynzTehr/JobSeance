@@ -129,8 +129,9 @@ export default function PrivacyPage() {
               <strong>Rate limiting.</strong> To stop abuse, our server counts checks, report and flag submissions per
               account, other requests per IP address, login attempts also per username typed,{" "}
               {emailOn && "password-reset requests also per email address typed, verification emails per account, "}and current-password checks when you change
-              your account details per account. These counters live only in the server&rsquo;s memory, are dropped within about a minute of
-              their window ending (no window is longer than an hour), and are never written to our database.
+              your account details per account. Each counter is stored in our database under a one-way keyed hash (never
+              the raw IP address, username or email address) with a window of at most an hour, and expired rows are removed
+              by the daily cleanup.
             </li>
             <li>
               <strong>Bot check.</strong> When you {botCheckForms(emailOn)}, your browser loads
@@ -271,9 +272,8 @@ export default function PrivacyPage() {
             <div className={`${styles.row} flex flex-col gap-1 py-4`}>
               <dt className={styles.cookie}>jobseance_oauth</dt>
               <dd className={styles.definition}>
-                Set only while you sign in with Google or GitHub, for {OAUTH_COOKIE_MINUTES} minutes. It holds a one-time
-                security code that protects the sign-in. A companion cookie, <code className={ui.inlineCode}>jobseance_oauth.sig</code>,
-                holds its signature and lives just as long.
+                Set only while you sign in with Google or GitHub, for {OAUTH_COOKIE_MINUTES} minutes. It holds a signed,
+                one-time security code that protects the sign-in, and is cleared as soon as the sign-in finishes.
               </dd>
             </div>
             <div className={`${styles.row} flex flex-col gap-1 pt-4`}>
@@ -399,7 +399,7 @@ export default function PrivacyPage() {
               </li>
             )}
             <li>
-              <strong>Rate-limit counters:</strong> in server memory only, dropped within about a minute of their window ending (an hour at most). Vercel keeps its request logs
+              <strong>Rate-limit counters:</strong> stored in Postgres under a one-way keyed hash (never the raw IP, username or email) for a window of at most an hour, then deleted by the daily cleanup. Vercel keeps its request logs
               under its own retention policy.
             </li>
           </List>

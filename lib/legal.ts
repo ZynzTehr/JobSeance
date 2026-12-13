@@ -2,8 +2,8 @@
 // constants only: imported by server components, so no hooks here.
 // Retention numbers must match lib/cleanup.ts (RETENTION) and lib/lookups/*.
 
-export const EFFECTIVE_DATE = "October 30, 2026";
-export const EFFECTIVE_DATE_ISO = "2026-10-30";
+export const EFFECTIVE_DATE = "December 13, 2026";
+export const EFFECTIVE_DATE_ISO = "2026-12-13";
 
 export const SITE_NAME = "JobSeance";
 export const SITE_URL = "https://job-seance.vercel.app";
@@ -32,7 +32,7 @@ export const SEARCH_MEMORY_HOURS = 6;
 /** Job-board postings are refreshed at most once an hour (lib/lookups/postings.ts POSTINGS_TTL_MS). */
 export const POSTINGS_REFRESH_HOURS = 1;
 
-/** Session cookie lifetime (lib/auth/session.ts TOKEN_TTL_SEC) and the OAuth state cookie (lib/auth/pages.ts). */
+/** Session cookie lifetime (lib/auth/session.ts TOKEN_TTL_SEC) and the OAuth state cookie (lib/auth/oauth-flow.ts). */
 export const SESSION_HOURS = 24;
 export const OAUTH_COOKIE_MINUTES = 10;
 
@@ -84,7 +84,7 @@ const PROCESSORS: Processor[] = [
     name: "Neon",
     role: "Postgres database, hosted on AWS in us-west-2 (Oregon, USA)",
     receives:
-      "Everything we store, as listed above: accounts, linked sign-ins, application reports, scam reports, saved and recent checks, problem reports, and cached job-board and domain facts.",
+      "Everything we store, as listed above: accounts, linked sign-ins, application reports, scam reports, saved and recent checks, problem reports, hashed rate-limit counters, and cached job-board and domain facts.",
     when: "Always",
   },
   {

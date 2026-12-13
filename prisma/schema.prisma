@@ -141,6 +141,7 @@ model EmailToken {
   createdAt DateTime          @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model Account {
@@ -194,6 +195,8 @@ model Posting {
   outcomes      OutcomeReport[]
 
   @@unique([ats, board, externalId])
+  @@index([companyId])
+  @@index([ats, board, state])
 }
 
 model Check {
@@ -213,6 +216,9 @@ model Check {
   aiUsed        Boolean   @default(false) // an AI step ran for this check (never the text or its output)
   saved         Boolean   @default(false)
   createdAt     DateTime  @default(now())
+
+  @@index([userId, saved, createdAt])
+  @@index([createdAt])
 }
 
 model OutcomeReport {
@@ -235,6 +241,7 @@ model OutcomeReport {
   updatedAt       DateTime   @updatedAt
 
   @@unique([userId, companyId, roleTitle])
+  @@index([companyId, visibility, createdAt])
 }
 
 model ScamReport {
@@ -249,6 +256,11 @@ model ScamReport {
   redactedExcerpt String? // only if the user opts in; redacted server-side
   visibility      Visibility @default(VISIBLE)
   createdAt       DateTime   @default(now())
+
+  @@unique([userId, senderDomain])
+  @@index([senderDomain, visibility])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model DomainLookup {
@@ -272,6 +284,10 @@ model Flag {
   resolutionNote String?
   createdAt      DateTime   @default(now())
   resolvedAt     DateTime?
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId, status])
+  @@index([status, resolvedAt])
 }
 
 model AiUsage {
@@ -341,4 +357,15 @@ model AiShadow {
 
   @@index([createdAt])
   @@index([ruleId])
+  @@index([checkId])
+}
+
+// Distributed rate-limit counters (lib/rate-limit.ts). Keys are HMAC-SHA256 hashes
+// (never raw IPs, emails or usernames); expired rows are deleted by the daily cleanup.
+model RateLimit {
+  keyHash String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export const POST = handle(async (request: NextRequest) => {
   const user = await optionalWriter(request);
-  limitSubmissions(request, user, "flag");
+  await limitSubmissions(request, user, "flag");
   // A valid Bearer token (an API client) skips the browser checks; with a Bearer header only that token counts.
   const trusted = user !== null && request.headers.has("authorization");
   const body = await readBody(request, flagCreate, async (raw) => {
@@ -50,7 +50,8 @@ export const POST = handle(async (request: NextRequest) => {
 
   const hide = body.reason === "personal_info" && user !== null;
   const data = { visibility: "HIDDEN_PENDING_REVIEW" as const };
-  const [flag] = await db.$transaction([
+  // Only hide reports that are currently VISIBLE; never downgrade a REMOVED report back to pending review.
+  const [flag, hideResult] = await db.$transaction([
     db.flag.create({
       data: {
         targetType: body.targetType,
@@ -62,10 +63,10 @@ export const POST = handle(async (request: NextRequest) => {
       },
       select: { id: true, status: true },
     }),
-    ...(hide && body.targetType === "OUTCOME_REPORT" ? [db.outcomeReport.update({ where: { id: targetId }, data, select: { id: true } })] : []),
-    ...(hide && body.targetType === "SCAM_REPORT" ? [db.scamReport.update({ where: { id: targetId }, data, select: { id: true } })] : []),
+    ...(hide && body.targetType === "OUTCOME_REPORT" ? [db.outcomeReport.updateMany({ where: { id: targetId, visibility: "VISIBLE" }, data })] : []),
+    ...(hide && body.targetType === "SCAM_REPORT" ? [db.scamReport.updateMany({ where: { id: targetId, visibility: "VISIBLE" }, data })] : []),
   ]);
   // The client words its confirmation from these, not from what it assumed about the session.
-  const hidden = hide && (body.targetType === "OUTCOME_REPORT" || body.targetType === "SCAM_REPORT");
+  const hidden = Boolean(hideResult && hideResult.count > 0);
   return Response.json({ flag, hidden, linkedToAccount: user !== null }, { status: 201 });
 });

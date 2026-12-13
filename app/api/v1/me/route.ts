@@ -1,19 +1,18 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@/app/generated/prisma/client";
-import { handle, readBody, writer } from "@/lib/api";
+import { handle, readBody, reader, writer } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { accountUpdateSchema, fieldError, taken, verifyCurrentPassword } from "@/lib/auth/account";
 import { emailChanged } from "@/lib/auth/email-flows";
-import { requireUser, requireUserForWrite, unauthorized } from "@/lib/auth/require-user";
 import { clearedSessionCookie, loadPublicUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/me: the current user and linked providers. Never includes passwordHash. */
-export async function GET(request: NextRequest) {
-  const user = await requireUser(request);
-  return user ? Response.json({ user }) : unauthorized();
-}
+export const GET = handle(async (request: NextRequest) => {
+  const user = await reader(request);
+  return Response.json({ user });
+});
 
 /**
  * PATCH /api/v1/me: change the username and/or email of a password account; needs the current password.
@@ -55,9 +54,12 @@ export const PATCH = handle(async (request: NextRequest) => {
 });
 
 /** DELETE /api/v1/me: deletes the account; reports and linked accounts cascade, checks are kept anonymized. */
-export async function DELETE(request: NextRequest) {
-  const user = await requireUserForWrite(request);
-  if (user instanceof Response) return user;
-  await getDb().user.delete({ where: { id: user.id } });
+export const DELETE = handle(async (request: NextRequest) => {
+  const user = await writer(request);
+  try {
+    await getDb().user.delete({ where: { id: user.id } });
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")) throw error;
+  }
   return new Response(null, { status: 204, headers: { "Set-Cookie": clearedSessionCookie() } });
-}
+});

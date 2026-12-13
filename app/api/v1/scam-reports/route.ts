@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { describeDomain, registrableDomain } from "@/lib/lookups/domains";
 import { excerpt } from "@/lib/redact";
 import { ownScamReportSelect } from "@/lib/report-shape";
-import { scamReportCreate } from "@/lib/schemas";
+import { conflictOn, scamReportCreate } from "@/lib/schemas";
 import { scoreScam } from "@/lib/scoring/scam";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export const GET = handle(async (request: NextRequest) => {
  */
 export const POST = handle(async (request: NextRequest) => {
   const user = await writer(request);
-  limitSubmissions(request, user, "report");
+  await limitSubmissions(request, user, "report");
   const body = await readBody(request, scamReportCreate);
   const db = getDb();
   const now = new Date();
@@ -61,17 +61,19 @@ export const POST = handle(async (request: NextRequest) => {
     now,
   });
 
-  const created = await db.scamReport.create({
-    data: {
-      userId: user.id,
-      senderDomain: report.domain,
-      companyClaimed: body.companyClaimed || null,
-      channel: body.channel,
-      ruleIds: score.signals.filter((s) => s.points > 0).map((s) => s.id),
-      scamScore: score.score ?? 0,
-      redactedExcerpt: body.shareExcerpt ? excerpt(body.text) : null,
-    },
-    select: ownScamReportSelect,
-  });
+  const created = await db.scamReport
+    .create({
+      data: {
+        userId: user.id,
+        senderDomain: report.domain,
+        companyClaimed: body.companyClaimed || null,
+        channel: body.channel,
+        ruleIds: score.signals.filter((s) => s.points > 0).map((s) => s.id),
+        scamScore: score.score ?? 0,
+        redactedExcerpt: body.shareExcerpt ? excerpt(body.text) : null,
+      },
+      select: ownScamReportSelect,
+    })
+    .catch((e) => conflictOn(e, "senderEmail", "You already reported this sender. Edit that report instead."));
   return Response.json({ scamReport: created }, { status: 201 });
 });
