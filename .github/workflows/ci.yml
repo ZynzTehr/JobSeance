@@ -1,5 +1,5 @@
-# Typecheck, lint and unit tests on every pull request and push to main.
-# Needs no secrets: unit tests never touch the network, the database or an AI API.
+# Typecheck, lint, unit tests and production build on every pull request and push to main.
+# Needs no secrets: unit tests and `next build` never touch the database or an AI/email API.
 name: CI
 
 on:
@@ -10,19 +10,51 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
           cache: npm
-      - run: npm ci
-      # Route types (.next/types) are generated, not committed; tsc needs them.
-      - run: npx next typegen
-      - run: npx tsc --noEmit
-      - run: npm run lint
-      - run: npm test
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          npm ci
+      # Route types (.next/types) and next-env.d.ts are generated, not committed; tsc needs them.
+      - name: Generate route types
+        run: |
+          set -euo pipefail
+          npx next typegen
+      - name: Typecheck
+        run: |
+          set -euo pipefail
+          npx tsc --noEmit
+      - name: Lint
+        run: |
+          set -euo pipefail
+          npm run lint
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          npm test
+      - name: Production build
+        run: |
+          set -euo pipefail
+          npm run build
