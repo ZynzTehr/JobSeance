@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Account settings through the real route handlers: Bearer auth via passport-jwt, body
+// Account settings through the real route handlers: Bearer auth via our own JWT, body
 // validation, the current-password check and what gets written. The database is an in-memory fake.
 
 process.env.JWT_SECRET = "account-settings-test-secret-0123456789";

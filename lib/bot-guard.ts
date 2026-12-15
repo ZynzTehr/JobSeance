@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { IncomingHttpHeaders } from "node:http";
 import { checkBotId } from "botid/server";
 import { jwtSecret } from "@/lib/auth/session";
 import {
@@ -70,10 +69,10 @@ export function hasAutomationKey(headers: HeaderSource, secret: string | undefin
  * reach BotID, so local dev, e2e and unit tests always pass. If BotID itself
  * fails we let the request through: the token and rate limits still apply.
  */
-export async function looksLikeBot(headers?: IncomingHttpHeaders): Promise<boolean> {
+export async function looksLikeBot(): Promise<boolean> {
   if (process.env.VERCEL !== "1") return false;
   try {
-    const verdict = await checkBotId({ advancedOptions: { headers } });
+    const verdict = await checkBotId();
     return verdict.isBot;
   } catch {
     console.warn("botid_check_failed");
@@ -90,7 +89,7 @@ export type GuardResult = { ok: true; body: unknown } | { ok: false; error: ApiE
  */
 export async function guardForm(
   body: unknown,
-  options: { purpose: FormPurpose; headers: HeaderSource; nodeHeaders?: IncomingHttpHeaders; trusted?: boolean; now?: number },
+  options: { purpose: FormPurpose; headers: HeaderSource; trusted?: boolean; now?: number },
 ): Promise<GuardResult> {
   // Non-objects go straight to the schema, which answers with its usual 400.
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: true, body };
@@ -103,7 +102,7 @@ export async function guardForm(
   if (check === "too_fast") return { ok: false, error: BOT_ERRORS.tooFast };
   if (check !== "ok") return { ok: false, error: BOT_ERRORS.expired };
 
-  if (await looksLikeBot(options.nodeHeaders)) return { ok: false, error: BOT_ERRORS.bot };
+  if (await looksLikeBot()) return { ok: false, error: BOT_ERRORS.bot };
   return { ok: true, body: rest };
 }
 

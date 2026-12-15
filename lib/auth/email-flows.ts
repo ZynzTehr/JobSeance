@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import type { getDb } from "@/lib/db";
-import { BCRYPT_COST } from "@/lib/auth/passport";
+import { BCRYPT_COST } from "@/lib/auth/credentials";
 import { appUrl } from "@/lib/auth/session";
 import { consumeEmailToken, issueEmailToken, revokeEmailTokens } from "@/lib/auth/email-tokens";
 import { emailEnabled, sendEmail, type Email } from "@/lib/email";

@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { handle, readBody, writer } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { fieldError, passwordChangeSchema, verifyCurrentPassword } from "@/lib/auth/account";
-import { BCRYPT_COST } from "@/lib/auth/passport";
+import { BCRYPT_COST } from "@/lib/auth/credentials";
 import { loadPublicUser, sessionCookie, signToken } from "@/lib/auth/session";
 import { checkPassword } from "@/lib/auth/validation";
 

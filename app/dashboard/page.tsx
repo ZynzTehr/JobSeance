@@ -27,8 +27,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   const db = getDb();
   const [reports, scamReports, checks, companies, query] = await Promise.all([
-    db.outcomeReport.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, select: ownReportSelect }),
-    db.scamReport.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: ownScamReportSelect }),
+    db.outcomeReport.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 250, select: ownReportSelect }),
+    db.scamReport.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 250, select: ownScamReportSelect }),
     savedChecks(user.id),
     db.company.findMany({ orderBy: [{ isFictional: "asc" }, { name: "asc" }], select: { slug: true, name: true } }),
     searchParams,

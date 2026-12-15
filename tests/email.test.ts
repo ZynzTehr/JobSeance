@@ -1,5 +1,4 @@
 import bcrypt from "bcryptjs";
-import type { NextApiRequest, NextApiResponse } from "next";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -126,10 +125,10 @@ const { POSTMARK_URL, emailEnabled, postmarkBody, sendEmail } = await import("@/
 const { EMAIL_TOKEN_TTL_MS, consumeEmailToken, hashToken, issueEmailToken, peekEmailToken } = await import("@/lib/auth/email-tokens");
 const { FORGOT_REPLY, resetPassword, verifyEmail } = await import("@/lib/auth/email-flows");
 const { EMAIL_LINK_LIFETIME, processors } = await import("@/lib/legal");
-const forgotRoute = (await import("@/pages/api/auth/forgot-password")).default;
-const resetRoute = (await import("@/pages/api/auth/reset-password")).default;
-const signupRoute = (await import("@/pages/api/auth/signup")).default;
-const verifyRoute = (await import("@/pages/api/auth/verify-email")).default;
+const forgotRoute = (await import("@/app/api/auth/forgot-password/route")).POST;
+const resetRoute = (await import("@/app/api/auth/reset-password/route")).POST;
+const signupRoute = (await import("@/app/api/auth/signup/route")).POST;
+const verifyRoute = (await import("@/app/api/auth/verify-email/route")).POST;
 const resendRoute = await import("@/app/api/v1/me/verify-email/route");
 const meRoute = await import("@/app/api/v1/me/route");
 const { signToken } = await import("@/lib/auth/session");
@@ -173,29 +172,16 @@ function stubPostmark(status = 200, body: unknown = { ErrorCode: 0, Message: "OK
 }
 
 let ipSeq = 0;
-async function callPages(handler: (req: NextApiRequest, res: NextApiResponse) => unknown, body: unknown, extraHeaders: Record<string, string> = {}) {
+async function callPages(handler: (req: NextRequest) => Promise<Response>, body: unknown, extraHeaders: Record<string, string> = {}) {
   ipSeq += 1;
-  const req = {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-automation-key": AUTOMATION_KEY, "x-real-ip": `10.0.0.${ipSeq}`, ...extraHeaders },
-    body,
-  } as unknown as NextApiRequest;
-  const out = { status: 200, json: undefined as unknown };
-  const res = {
-    status(code: number) {
-      out.status = code;
-      return res;
-    },
-    json(value: unknown) {
-      out.json = value;
-      return res;
-    },
-    setHeader() {
-      return res;
-    },
-  } as unknown as NextApiResponse;
-  await handler(req, res);
-  return out;
+  const res = await handler(
+    new NextRequest("http://localhost:3000/api/auth/test", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-automation-key": AUTOMATION_KEY, "x-real-ip": `10.0.0.${ipSeq}`, ...extraHeaders },
+      body: JSON.stringify(body),
+    }),
+  );
+  return { status: res.status, json: await res.json().catch(() => undefined) };
 }
 
 function callApp(handler: (r: NextRequest) => Promise<Response>, method: string, path: string, user: UserRow, body: unknown) {

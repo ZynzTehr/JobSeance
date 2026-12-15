@@ -89,7 +89,10 @@ export function clientIp(headers: HeaderSource): string {
   return forwarded || "unknown";
 }
 
-// Best effort on Vercel (instances share no memory); accepted for the demo.
+export type RateLimitResult = { ok: true } | { ok: false; retryAfter: number };
+
+// Bounded per-instance fallback limiter (used in tests and if Postgres is unreachable).
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 let lastSweep = 0;
 
@@ -98,15 +101,19 @@ export function rateLimit(
   limit: number,
   windowSec: number,
   now: number = Date.now(),
-): { ok: true } | { ok: false; retryAfter: number } {
-  // Sweep expired counters at least once a minute, so an IP address is never kept
-  // much past its window (the privacy notice promises at most an hour).
-  if (now - lastSweep >= 60_000 || buckets.size > 10_000) {
+): RateLimitResult {
+  // Sweep expired counters at most once a minute so a flood can't force O(n) scans per request.
+  if (now - lastSweep >= 60_000) {
     for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
     lastSweep = now;
   }
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
+    if (!bucket && buckets.size >= MAX_BUCKETS) {
+      // Drop the oldest entry in O(1) so memory stays strictly bounded under an IP flood.
+      const oldest = buckets.keys().next().value;
+      if (oldest !== undefined) buckets.delete(oldest);
+    }
     buckets.set(key, { count: 1, resetAt: now + windowSec * 1000 });
     return { ok: true };
   }

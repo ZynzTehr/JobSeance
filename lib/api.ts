@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import type { z } from "zod";
 import { jsonError, requireUser, requireUserForWrite, unauthorized } from "@/lib/auth/require-user";
 import type { PublicUser } from "@/lib/auth/session";
-import { checkRequest, clientIp, rateLimit, tooManyRequests, type ApiError } from "@/lib/http";
+import { checkRequest, clientIp, tooManyRequests, type ApiError } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 
 // Shared plumbing for the /api/v1 CRUD handlers: bounded JSON bodies, Zod
 // validation with field errors, owner checks and per-user/IP write limits.
@@ -28,6 +29,19 @@ export function zodFields(error: z.ZodError): Record<string, string> {
   return fields;
 }
 
+/** Reads and parses a JSON body (≤ 100 KB). Throws HttpError 413/400. */
+export async function readJson(request: Request): Promise<unknown> {
+  const tooLarge = new HttpError({ status: 413, code: "payload_too_large", message: "Keep the request under 100 KB." });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) throw tooLarge;
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw tooLarge;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new HttpError({ status: 400, code: "invalid_json", message: "The body isn't valid JSON." });
+  }
+}
+
 /**
  * Reads a JSON body (≤ 100 KB) and validates it. Throws HttpError 413/400.
  * `before` sees the parsed JSON first and may reject it or return a trimmed copy (the form bot guard).
@@ -37,16 +51,7 @@ export async function readBody<S extends z.ZodType>(
   schema: S,
   before?: (body: unknown) => Promise<unknown>,
 ): Promise<z.infer<S>> {
-  const tooLarge = new HttpError({ status: 413, code: "payload_too_large", message: "Keep the request under 100 KB." });
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) throw tooLarge;
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw tooLarge;
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    throw new HttpError({ status: 400, code: "invalid_json", message: "The body isn't valid JSON." });
-  }
+  let body = await readJson(request);
   if (before) body = await before(body);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
@@ -65,9 +70,9 @@ export function readQuery<S extends z.ZodType>(request: NextRequest, schema: S):
 }
 
 /** "Report and flag submissions: 20 per hour per user or IP." */
-export function limitSubmissions(request: NextRequest, user: PublicUser | null, bucket: string) {
+export async function limitSubmissions(request: NextRequest, user: PublicUser | null, bucket: string) {
   const key = user ? `${bucket}:user:${user.id}` : `${bucket}:ip:${clientIp(request.headers)}`;
-  const result = rateLimit(key, 20, 60 * 60);
+  const result = await rateLimitDistributed(key, 20, 60 * 60);
   if (!result.ok) throw new HttpError(tooManyRequests(result.retryAfter));
 }
 
@@ -76,7 +81,7 @@ export function assertOwner(record: { userId: string | null } | null, user: Publ
   if (record.userId !== user.id) throw forbidden();
 }
 
-/** Wraps a handler so thrown HttpErrors (and Responses) become the reply. */
+/** Wraps a handler so thrown HttpErrors (and Responses) become the reply, and unexpected errors become a safe JSON 500. */
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
@@ -84,7 +89,11 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     } catch (error) {
       if (error instanceof HttpError) return jsonError(error.api);
       if (error instanceof Response) return error;
-      throw error;
+      // Log only error name and Prisma/Node code: never messages, which can carry hostnames or input.
+      const name = error instanceof Error ? error.name : "Error";
+      const code = typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "";
+      console.error(`api_unhandled_error name=${name}${code ? ` code=${code}` : ""}`);
+      return jsonError({ status: 500, code: "internal_error", message: "Something went wrong. Try again later." });
     }
   };
 }
@@ -101,6 +110,12 @@ export async function reader(request: NextRequest): Promise<PublicUser> {
   const user = await requireUser(request).catch(() => null);
   if (!user) throw unauthorized();
   return user;
+}
+
+/** Content-type and origin checks for public auth POST routes (signup, login, logout, email links). */
+export function guardAuthRequest(request: Request) {
+  const problem = checkRequest(request.method, request.headers, "auth");
+  if (problem) throw new HttpError(problem);
 }
 
 /** Optional user for public writes (flags): JSON + origin rules of auth routes, cookie or Bearer if present. */

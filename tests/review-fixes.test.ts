@@ -173,18 +173,18 @@ describe("search-system boards on company pages", () => {
 
   it("a partial list never marks a job removed; jobs it hasn't shown for a week drop to unknown", async () => {
     const { ops, db } = fakeDb();
-    await syncBoard({ id: "c1" }, ref, [job], [], NOW, true, db);
+    await syncBoard({ id: "c1" }, ref, [job], [{ externalId: "old" }], NOW, true, db);
     const stale = ops.filter((o) => o.op === "updateMany").map((o) => o.args as { where: Record<string, unknown>; data: { state: string } });
     expect(stale.some((a) => a.data.state === "NOT_FOUND")).toBe(false);
     expect(stale).toContainEqual({
-      where: { ats: "WORKDAY", board: "acme/site", state: "LIVE", externalId: { notIn: ["jr1"] }, lastSeenAt: { lt: new Date(NOW.getTime() - PARTIAL_STALE_DAYS * 86_400_000) } },
+      where: { ats: "WORKDAY", board: "acme/site", state: "LIVE", externalId: { in: ["old"] }, lastSeenAt: { lt: new Date(NOW.getTime() - PARTIAL_STALE_DAYS * 86_400_000) } },
       data: { state: "UNKNOWN" },
     });
   });
 
   it("a full board still marks missing jobs removed", async () => {
     const { ops, db } = fakeDb();
-    await syncBoard({ id: "c1" }, { ats: "GREENHOUSE", board: "acme" }, [job], [], NOW, false, db);
+    await syncBoard({ id: "c1" }, { ats: "GREENHOUSE", board: "acme" }, [job], [{ externalId: "old" }], NOW, false, db);
     expect(ops.some((o) => o.op === "updateMany" && (o.args as { data: { state: string } }).data.state === "NOT_FOUND")).toBe(true);
   });
 });

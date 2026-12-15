@@ -3,7 +3,8 @@ import { HttpError, handle, writer } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { LINK_LIFETIME, NOT_FOUND, sendVerificationEmail } from "@/lib/auth/email-flows";
 import { emailEnabled } from "@/lib/email";
-import { rateLimit, tooManyRequests } from "@/lib/http";
+import { tooManyRequests } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export const POST = handle(async (request: NextRequest) => {
   if (user.emailVerifiedAt !== null) {
     throw new HttpError({ status: 409, code: "already_verified", message: "Your email is already verified." });
   }
-  const limit = rateLimit(`verify-resend:user:${user.id}`, RESEND_LIMIT.limit, RESEND_LIMIT.windowSec);
+  const limit = await rateLimitDistributed(`verify-resend:user:${user.id}`, RESEND_LIMIT.limit, RESEND_LIMIT.windowSec);
   if (!limit.ok) throw new HttpError(tooManyRequests(limit.retryAfter));
 
   if (!(await sendVerificationEmail(getDb(), { id: user.id, email: user.email }))) {

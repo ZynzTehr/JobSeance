@@ -19,12 +19,16 @@ export class UpstreamError extends Error {
 export type FetchOptions = {
   timeoutMs?: number;
   accept?: string;
+  signal?: AbortSignal;
   /** Injected in tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
 };
 
+const abortSignal = (timeoutMs: number, signal?: AbortSignal) =>
+  signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
+
 async function requestJson<T>(method: "GET" | "POST", url: string, body: unknown, opts: FetchOptions): Promise<T> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, accept = "application/json", fetchImpl = fetch } = opts;
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, accept = "application/json", signal, fetchImpl = fetch } = opts;
   const parsed = new URL(url);
   console.info(`outbound ${method} ${parsed.hostname}${parsed.pathname}`);
 
@@ -36,7 +40,7 @@ async function requestJson<T>(method: "GET" | "POST", url: string, body: unknown
       headers: { "user-agent": USER_AGENT, accept, "accept-encoding": "gzip", ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: abortSignal(timeoutMs, signal),
       cache: "no-store",
     });
   } catch (error) {
@@ -66,7 +70,7 @@ export function postJson<T = unknown>(url: string, body: unknown, opts: FetchOpt
  * never a pasted one). Used where a search miss needs a second source before it counts.
  */
 export async function headStatus(url: string, opts: FetchOptions = {}): Promise<number> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = fetch } = opts;
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal, fetchImpl = fetch } = opts;
   const parsed = new URL(url);
   console.info(`outbound HEAD ${parsed.hostname}${parsed.pathname}`);
   try {
@@ -74,7 +78,7 @@ export async function headStatus(url: string, opts: FetchOptions = {}): Promise<
       method: "HEAD",
       headers: { "user-agent": USER_AGENT },
       redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: abortSignal(timeoutMs, signal),
       cache: "no-store",
     });
     return response.status;

@@ -6,7 +6,7 @@ import { describeDomain, officialDomains, registrableDomain, type DomainReport }
 import type { FetchOptions } from "@/lib/lookups/fetch";
 import { parseJobUrl, SEARCH_ATS, withJobPath, type BoardAts } from "@/lib/lookups/job-url";
 import { fetchBoardJobs, searchBoardJobs } from "@/lib/lookups/boards";
-import { discoverBoard, discoveryKey, probeBoard, type CachedDiscovery, type DiscoveryDeps } from "@/lib/lookups/discovery";
+import { discoverBoard, discoveryKey, LEGAL_SUFFIX, probeBoard, type CachedDiscovery, type DiscoveryDeps } from "@/lib/lookups/discovery";
 import { safeQuery, type SearchHit } from "@/lib/ai/locate";
 import { onHosts } from "@/lib/ai/presence";
 import { pageUrlFor, type PageRead } from "@/lib/ai/read-page";
@@ -19,7 +19,7 @@ import { checkMessageText, messageExtras, type MessageReading } from "@/lib/chec
 import { checkPostingText, postingTextSchema, searchMissDetail, type CompanyBoard, type PostingDeps, type Reading } from "@/lib/checks/posting";
 import { dmarcPolicy } from "@/lib/lookups/mail-auth";
 import { CONFIG_VERSION, DISCLAIMER, HIGH_SCAM_ADVICE, VERIFICATION_CHECKLIST } from "@/lib/scoring/config";
-import { rateLimit } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 import { bandFor, clamp, scoreGhost, type BoardStatus, type CommunityReport, type CommunitySummary, type Score, type Signal } from "@/lib/scoring/ghost";
 import { scoreScam, warningCount, type SenderFacts } from "@/lib/scoring/scam";
 import { SEARCH_MEMORY_HOURS } from "@/lib/legal";
@@ -308,8 +308,6 @@ async function checkMessage(input: Extract<CheckInput, { kind: "message" }>, use
 
 // ---- Pasted postings (phase 9) ----------------------------------------------------
 
-const LEGAL_SUFFIX = /[,\s]+(inc|incorporated|llc|l\.l\.c|ltd|limited|corp|corporation|co|company|gmbh|plc|ag|sa|bv)\.?$/i;
-
 /** For AI-read names: exact slug or exact name (legal suffixes stripped). Never a prefix match. */
 export async function findCompanyExact(name: string): Promise<Company | null> {
   const bare = name.trim().replace(LEGAL_SUFFIX, "").trim();
@@ -383,7 +381,7 @@ export const DISCOVERY_PER_HOUR = 20;
 /** Finds an unknown employer's board and turns it into info rows (never counted). */
 export function locator(userId: string, now: Date, ai: AiTransport, started: number, signal?: AbortSignal) {
   return async (employer: string, role: string | null, typed: boolean) => {
-    if (!rateLimit(`discover:user:${userId || "anonymous"}`, DISCOVERY_PER_HOUR, 3600).ok) {
+    if (!(await rateLimitDistributed(`discover:user:${userId || "anonymous"}`, DISCOVERY_PER_HOUR, 3600)).ok) {
       const d = { found: null, unconfirmed: [], ai: { used: false, model: null, mode: null }, aiFailure: "limit" as const, others: null };
       return { rows: await locateRows(d, role, typed, { now, pickByTitle, jobs: async () => [] }), ai: d.ai, located: false, aiFailure: d.aiFailure };
     }

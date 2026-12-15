@@ -16,12 +16,21 @@ export const RETENTION = {
   // EmailToken rows go at the first run after they're used or expire (24 hours or 30 minutes).
 } as const;
 
-export type CleanupCounts = { checksDeleted: number; excerptsCleared: number; flagsDeleted: number; aiUsageDeleted: number; discoveriesDeleted: number; shadowDeleted: number; emailTokensDeleted: number };
+export type CleanupCounts = {
+  checksDeleted: number;
+  excerptsCleared: number;
+  flagsDeleted: number;
+  aiUsageDeleted: number;
+  discoveriesDeleted: number;
+  shadowDeleted: number;
+  emailTokensDeleted: number;
+  rateLimitsDeleted: number;
+};
 
 const DAY_MS = 86_400_000;
 const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * DAY_MS);
 
-/** Deletes expired rows in one transaction and returns how many were touched. */
+/** Deletes expired rows per table sequentially (avoiding one long cross-table lock) and returns counts. */
 export async function runCleanup(db: Db, now: Date = new Date()): Promise<CleanupCounts> {
   const checkCutoff = daysBefore(now, RETENTION.checkDays);
   const excerptCutoff = daysBefore(now, RETENTION.excerptDays);
@@ -29,24 +38,23 @@ export async function runCleanup(db: Db, now: Date = new Date()): Promise<Cleanu
   const aiDayCutoff = daysBefore(now, RETENTION.aiUsageDays).toISOString().slice(0, 10);
   const shadowCutoff = daysBefore(now, RETENTION.shadowDays);
 
-  const [checks, excerpts, flags, aiDays, aiUserDays, discoveries, shadow, emailTokens] = await db.$transaction([
-    // Saved checks are kept; everything else expires.
-    db.check.deleteMany({
-      where: { createdAt: { lt: checkCutoff }, OR: [{ userId: null }, { saved: false }] },
-    }),
-    db.scamReport.updateMany({
-      where: { createdAt: { lt: excerptCutoff }, redactedExcerpt: { not: null } },
-      data: { redactedExcerpt: null },
-    }),
-    db.flag.deleteMany({
-      where: { status: { in: ["UPHELD", "REJECTED"] }, resolvedAt: { lt: flagCutoff } },
-    }),
-    db.aiUsage.deleteMany({ where: { day: { lt: aiDayCutoff } } }),
-    db.aiUserUsage.deleteMany({ where: { day: { lt: aiDayCutoff } } }),
-    db.boardDiscovery.deleteMany({ where: { expiresAt: { lt: now } } }),
-    db.aiShadow.deleteMany({ where: { createdAt: { lt: shadowCutoff } } }),
-    db.emailToken.deleteMany({ where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lt: now } }] } }),
-  ]);
+  // Saved checks are kept; everything else expires.
+  const checks = await db.check.deleteMany({
+    where: { createdAt: { lt: checkCutoff }, OR: [{ userId: null }, { saved: false }] },
+  });
+  const excerpts = await db.scamReport.updateMany({
+    where: { createdAt: { lt: excerptCutoff }, redactedExcerpt: { not: null } },
+    data: { redactedExcerpt: null },
+  });
+  const flags = await db.flag.deleteMany({
+    where: { status: { in: ["UPHELD", "REJECTED"] }, resolvedAt: { lt: flagCutoff } },
+  });
+  const aiDays = await db.aiUsage.deleteMany({ where: { day: { lt: aiDayCutoff } } });
+  const aiUserDays = await db.aiUserUsage.deleteMany({ where: { day: { lt: aiDayCutoff } } });
+  const discoveries = await db.boardDiscovery.deleteMany({ where: { expiresAt: { lt: now } } });
+  const shadow = await db.aiShadow.deleteMany({ where: { createdAt: { lt: shadowCutoff } } });
+  const emailTokens = await db.emailToken.deleteMany({ where: { OR: [{ usedAt: { not: null } }, { expiresAt: { lt: now } }] } });
+  const rateLimits = await db.rateLimit.deleteMany({ where: { resetAt: { lt: now } } });
 
   return {
     checksDeleted: checks.count,
@@ -56,6 +64,7 @@ export async function runCleanup(db: Db, now: Date = new Date()): Promise<Cleanu
     discoveriesDeleted: discoveries.count,
     shadowDeleted: shadow.count,
     emailTokensDeleted: emailTokens.count,
+    rateLimitsDeleted: rateLimits.count,
   };
 }
 

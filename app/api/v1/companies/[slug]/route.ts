@@ -3,6 +3,7 @@ import { handle, HttpError, notFound, readBody } from "@/lib/api";
 import { careersHostProblem, officialDomainProblem, requireAdmin } from "@/lib/admin";
 import { companyUpdate } from "@/lib/schemas";
 import { getDb } from "@/lib/db";
+import { invalidateOfficialDomainsCache } from "@/lib/lookups/domains";
 import { companyAggregate } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
@@ -41,5 +42,6 @@ export const PATCH = handle(async (request: NextRequest, ctx: RouteContext<"/api
     data: { officialDomains, careersHosts },
     select: { slug: true, name: true, officialDomains: true, careersHosts: true },
   });
+  invalidateOfficialDomainsCache();
   return Response.json({ company });
 });

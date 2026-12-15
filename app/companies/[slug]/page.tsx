@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,10 +15,10 @@ export const dynamic = "force-dynamic";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-async function load(slug: string) {
+const load = cache(async (slug: string) => {
   if (!SLUG.test(slug)) return null;
   return getDb().company.findUnique({ where: { slug } });
-}
+});
 
 export async function generateMetadata({ params }: PageProps<"/companies/[slug]">): Promise<Metadata> {
   const company = await load((await params).slug.toLowerCase());
@@ -32,7 +33,7 @@ export default async function CompanyPage({ params }: PageProps<"/companies/[slu
   const company = await load((await params).slug.toLowerCase());
   if (!company) notFound();
 
-  const [postings, community] = await Promise.all([postingsWithin(company.slug, 6000), companyAggregate(company.id)]);
+  const [postings, community] = await Promise.all([postingsWithin(company.slug, 6000, company), companyAggregate(company.id)]);
   const roles = openRoles(postings);
   const live = postings && postings !== "unavailable" ? postings.postings.filter((p) => p.state === "LIVE") : [];
   const board = boardUrl(company.ats, company.atsBoard, company.atsHost);

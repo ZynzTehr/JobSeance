@@ -3,7 +3,8 @@ import { z } from "zod";
 import { HttpError } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { emailField, usernameField } from "@/lib/auth/validation";
-import { rateLimit, tooManyRequests } from "@/lib/http";
+import { tooManyRequests } from "@/lib/http";
+import { rateLimitDistributed } from "@/lib/rate-limit";
 
 // Account settings for password accounts: every change needs the current password.
 
@@ -29,7 +30,7 @@ export const taken = (field: "username" | "email") =>
  * 15 minutes per account; a wrong guess says only that the password is incorrect.
  */
 export async function verifyCurrentPassword(userId: string, password: string) {
-  const limit = rateLimit(`account-password:user:${userId}`, PASSWORD_CHECKS.limit, PASSWORD_CHECKS.windowSec);
+  const limit = await rateLimitDistributed(`account-password:user:${userId}`, PASSWORD_CHECKS.limit, PASSWORD_CHECKS.windowSec);
   if (!limit.ok) throw new HttpError(tooManyRequests(limit.retryAfter));
 
   const account = await getDb().user.findUnique({
