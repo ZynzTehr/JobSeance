@@ -38,7 +38,7 @@ Built with Next.js 16.4 (App Router), Prisma 7.10, Neon Postgres and Tailwind CS
    | `ANTHROPIC_API_KEY` | Optional; turns on AI reading, board searches and page reads. Use a dedicated key with a monthly spend limit set in the Anthropic console |
    | `AI_MODE`, `AI_MODEL`, `AI_MODEL_LOCATE`, `AI_DAILY_USD` | Optional: `off` disables AI without removing the key; model for reading and board guesses (default `claude-haiku-5-5`); model for web search and page reads (default `claude-sonnet-5-5`); global daily spend cap in USD (default 2) |
 
-3. Start the development server and open http://localhost:3000.
+3. Start the development server and open <http://localhost:3000>.
 
    ```bash
    npm run dev
@@ -166,9 +166,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and
 
 | Environment | URL | Neon branch | Sign-in |
 | --- | --- | --- | --- |
-| Local | http://localhost:3000 | `dev` | Username + password; Google and GitHub once their client IDs are set |
+| Local | <http://localhost:3000> | `dev` | Username + password; Google and GitHub once their client IDs are set |
 | Preview (one per pull request) | Vercel preview URL | `dev` | Username + password only |
-| Production | https://job-seance.vercel.app | `main` | Username + password; Google and GitHub once their client IDs are set |
+| Production | <https://job-seance.vercel.app> | `main` | Username + password; Google and GitHub once their client IDs are set |
 
 Set each variable per environment in Vercel. On previews, leave `APP_URL` unset; the app falls back to `https://$VERCEL_URL`. Same-origin checks also trust Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, so production accepts its own domain even if `APP_URL` is unset. Set `CRON_SECRET` in Production so the daily cleanup and board sweep can run. Set `ANTHROPIC_API_KEY` in Preview and Production to turn AI reading on; without it the Pasted posting tab still works and shows "couldn't verify" for the AI step. Set `AUTOMATION_BYPASS_SECRET` wherever you run the Postman collection; without it, log-in from Postman gets a 400 `form_expired`.
 

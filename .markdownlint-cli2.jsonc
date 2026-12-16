@@ -1,0 +1,10 @@
+{
+  "config": {
+    "MD013": false
+  },
+  "ignores": [
+    "node_modules",
+    ".next",
+    "data/email-domains/LICENSE-free-email-domains.md"
+  ]
+}
